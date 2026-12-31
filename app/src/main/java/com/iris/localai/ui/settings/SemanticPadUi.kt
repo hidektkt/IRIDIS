@@ -2,6 +2,7 @@ package com.iris.localai.ui.settings
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,10 +21,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -76,6 +80,8 @@ internal fun SemanticPadCard(
     params: SemanticPad.Params,
     mask: SemanticPad.Mask = SemanticPad.Mask(),
     onChange: (SemanticPad.Params) -> Unit,
+    enabled: Boolean = false,
+    onEnabledChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val c = Iris.colors
@@ -90,17 +96,30 @@ internal fun SemanticPadCard(
     val paramsNow = dragParams ?: params
     val shown = dragPoint ?: onBoard ?: SemanticPad.approx(params)
     val custom = dragPoint == null && onBoard == null
+    // 进入「自定义」状态后自动关掉面板（防误触），用户仍可手动重新打开
+    LaunchedEffect(custom, onEnabledChange) {
+        if (custom) onEnabledChange?.invoke(false)
+    }
 
     Column(modifier.fillMaxWidth().padding(IrisDimens.rowPadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(I18n.s(R.string.b370_pad_title), style = IrisType.row, color = c.text, modifier = Modifier.weight(1f))
-            if (custom) Text(I18n.s(R.string.b370_pad_custom), style = IrisType.caption, color = c.textTertiary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(I18n.s(R.string.b370_pad_title), style = IrisType.row, color = c.text)
+            if (custom) Text(I18n.s(R.string.b370_pad_custom), style = IrisType.caption, color = c.textTertiary, modifier = Modifier.padding(start = IrisDimens.space4))
+            Spacer(Modifier.weight(1f))
+            com.iris.localai.ui.components.IrisSwitch(
+                checked = enabled,
+                modifier = Modifier.clickable { onEnabledChange?.invoke(!enabled) },
+            )
         }
         Spacer(Modifier.height(IrisDimens.space12))
         BoxWithConstraints(
             Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(1f / PAD_HEIGHT_RATIO).align(Alignment.CenterHorizontally)
                 .clip(IrisRadius.mediumShape)
                 .background(c.surfaceVariant)
+                .alpha(if (enabled) 1f else 0.4f)
                 .semantics { contentDescription = I18n.s(R.string.b370_pad_title) },
         ) {
             val density = LocalDensity.current
@@ -117,32 +136,34 @@ internal fun SemanticPadCard(
             }
             Box(
                 Modifier.fillMaxSize()
-                    .pointerInput(wPx, hPx) {
-                        detectTapGestures(
-                            onDoubleTap = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); dragPoint = null; dragParams = null; dragStart = null; onChangeNow(SemanticPad.CENTER) },
-                            onTap = { o -> emit(o.x, o.y); dragPoint = null; dragParams = null; dragStart = null },
-                        )
-                    }
-                    .pointerInput(wPx, hPx) {
-                        // 按住就跟手（立即吃掉事件，外面的页面不会跟着滚）
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            var pos = down.position
-                            var moved = false
-                            while (true) {
-                                val ev = awaitPointerEvent()
-                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!ch.pressed) break
-                                val d = ch.positionChange()
-                                if (d != Offset.Zero) {
-                                    pos += d; ch.consume()
-                                    if (!moved) { moved = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                                    emit(pos.x, pos.y)
-                                }
-                            }
-                            dragPoint = null; dragParams = null; dragStart = null
+                    .then(if (enabled) Modifier
+                        .pointerInput(wPx, hPx) {
+                            detectTapGestures(
+                                onDoubleTap = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); dragPoint = null; dragParams = null; dragStart = null; onChangeNow(SemanticPad.CENTER) },
+                                onTap = { o -> emit(o.x, o.y); dragPoint = null; dragParams = null; dragStart = null },
+                            )
                         }
-                    },
+                        .pointerInput(wPx, hPx) {
+                            // 按住就跟手（立即吃掉事件，外面的页面不会跟着滚）
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                var pos = down.position
+                                var moved = false
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!ch.pressed) break
+                                    val d = ch.positionChange()
+                                    if (d != Offset.Zero) {
+                                        pos += d; ch.consume()
+                                        if (!moved) { moved = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                        emit(pos.x, pos.y)
+                                    }
+                                }
+                                dragPoint = null; dragParams = null; dragStart = null
+                            }
+                        }
+                    else Modifier),
             ) {
                 // 只留很淡的十字中线（没有网格）；竖线上下给轴标签让出位置
                 val line = c.outline.copy(alpha = 0.22f)

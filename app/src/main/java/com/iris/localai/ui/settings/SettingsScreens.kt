@@ -416,18 +416,21 @@ fun GenerationPage(vm: SettingsViewModel, onBack: () -> Unit) {
             // 3.7.0 第二包：卡片自己有标题，这里不再加同名分组标题（滚到顶栏下面会从返回键旁露出「…控制板」）
             GroupGap()
             SettingsGroup(Modifier.tourTarget(TourId.SEMANTIC_PAD)) {
-                SemanticPadCard(com.iris.localai.data.SemanticPad.of(s), com.iris.localai.data.SemanticPad.GLOBAL_MASK, onChange = { p -> vm.update { com.iris.localai.data.SemanticPad.apply(it, p) } })
-            }
-
-            SectionTitle(I18n.s(R.string.settings_74de60))
-            SettingsGroup {
-                SliderRow(I18n.s(R.string.settings_fa7b28), TokenLimit.toSlider(s.maxNewTokens, 8192, 256), 256f..8448f, TokenLimit.label(s.maxNewTokens, " tokens"), subtitle = SettingsText.MAX_NEW) { v -> vm.update { it.copy(maxNewTokens = TokenLimit.fromSlider(v, 8192, 256)) } }
+                var padEnabled by remember { mutableStateOf(false) }
                 Divider()
-                Box(Modifier.tourTarget(TourId.TEMPERATURE)) {
-                SliderRow(I18n.s(R.string.settings_c9bf0b), s.temperature, 0f..2f, f2(s.temperature), subtitle = I18n.s(R.string.settings_752316)) { v -> vm.update { it.copy(temperature = (v * 20).toInt() / 20f) } }
-                }
+                SemanticPadCard(
+                    com.iris.localai.data.SemanticPad.of(s),
+                    com.iris.localai.data.SemanticPad.GLOBAL_MASK,
+                    enabled = padEnabled,
+                    onEnabledChange = { padEnabled = it },
+                    onChange = { p -> vm.update { com.iris.localai.data.SemanticPad.apply(it, p) } },
+                )
                 Divider()
                 AdvancedFold("sampling", SettingsText.ADVANCED) {
+                    Divider()
+                    Box(Modifier.tourTarget(TourId.TEMPERATURE)) {
+                    SliderRow(I18n.s(R.string.settings_c9bf0b), s.temperature, 0f..2f, f2(s.temperature), subtitle = I18n.s(R.string.settings_752316)) { v -> vm.update { it.copy(temperature = (v * 20).toInt() / 20f) } }
+                    }
                     Divider()
                     SliderRow("Top-P", s.topP, 0.05f..1f, f2(s.topP), subtitle = I18n.s(R.string.settings_0f59ca)) { v -> vm.update { it.copy(topP = (v * 20).toInt() / 20f) } }
                     Divider()
@@ -436,6 +439,11 @@ fun GenerationPage(vm: SettingsViewModel, onBack: () -> Unit) {
                     SliderRow(I18n.s(R.string.settings_43a45e), s.repeatPenalty, 1f..1.5f, f2(s.repeatPenalty), subtitle = I18n.s(R.string.settings_09ea9f)) { v -> vm.update { it.copy(repeatPenalty = (v * 100).toInt() / 100f) } }
                     // 3.7.3：Min-P、惩罚窗口、Presence / Frequency 惩罚、固定随机种子去掉，固定为默认值（RJ 12-18）。
                 }
+            }
+
+            SectionTitle(I18n.s(R.string.settings_74de60))
+            SettingsGroup {
+                SliderRow(I18n.s(R.string.settings_fa7b28), TokenLimit.toSlider(s.maxNewTokens, 8192, 256), 256f..8448f, TokenLimit.label(s.maxNewTokens, " tokens"), subtitle = SettingsText.MAX_NEW) { v -> vm.update { it.copy(maxNewTokens = TokenLimit.fromSlider(v, 8192, 256)) } }
             }
             GroupFootnote(I18n.s(R.string.settings_3b9f4b))
 

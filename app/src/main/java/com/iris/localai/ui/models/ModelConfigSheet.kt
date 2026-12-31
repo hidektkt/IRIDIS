@@ -57,6 +57,7 @@ import com.iris.localai.data.ModelOverrides
 import com.iris.localai.engine.Backend
 import com.iris.localai.engine.BackendCapabilities
 import com.iris.localai.engine.EngineState
+import com.iris.localai.ui.components.AdvancedFold
 import com.iris.localai.ui.components.Divider
 import com.iris.localai.ui.components.GroupFootnote
 import com.iris.localai.ui.components.IrisButton
@@ -72,6 +73,7 @@ import com.iris.localai.ui.components.SheetHeader
 import com.iris.localai.ui.components.SliderRow
 import com.iris.localai.ui.components.SwitchRow
 import com.iris.localai.ui.components.TextInputDialog
+import com.iris.localai.ui.settings.SettingsText
 import com.iris.localai.ui.theme.Iris
 import com.iris.localai.ui.theme.IrisDimens
 import com.iris.localai.ui.theme.IrisType
@@ -339,25 +341,33 @@ fun ModelConfigSheet(model: LocalModel, onDismiss: () -> Unit) {
                     minP = false, repeatPenalty = features.repeatPenalty, repeatLastN = false, presence = false,
                 )
                 SettingsGroup {
-                    com.iris.localai.ui.settings.SemanticPadCard(com.iris.localai.data.SemanticPad.of(eff), padMask, onChange = { p -> set { com.iris.localai.data.SemanticPad.apply(it, p, padMask) } })
+                    var padEnabled by remember { mutableStateOf(false) }
+                    com.iris.localai.ui.settings.SemanticPadCard(
+                        com.iris.localai.data.SemanticPad.of(eff),
+                        padMask,
+                        enabled = padEnabled,
+                        onEnabledChange = { padEnabled = it },
+                        onChange = { p -> set { com.iris.localai.data.SemanticPad.apply(it, p, padMask) } },
+                    )
+                    Divider()
+                    AdvancedFold("sampling", SettingsText.ADVANCED) {
+                        Divider()
+                        OvSlider(I18n.s(R.string.settings_c9bf0b), eff.temperature, o.temperature == null, 0f..2f, f2(eff.temperature),
+                            onChange = { v -> set { it.copy(temperature = (v * 20).toInt() / 20f) } }, onReset = { set { it.copy(temperature = null) } })
+                        Divider()
+                        OvSlider("Top-P", eff.topP, o.topP == null, 0.05f..1f, f2(eff.topP),
+                            onChange = { v -> set { it.copy(topP = (v * 20).toInt() / 20f) } }, onReset = { set { it.copy(topP = null) } })
+                        Divider()
+                        OvSlider("Top-K", eff.topK.toFloat(), o.topK == null, 0f..100f, if (eff.topK == 0) I18n.s(R.string.ui_b15d91) else "${eff.topK}",
+                            onChange = { v -> set { it.copy(topK = v.toInt()) } }, onReset = { set { it.copy(topK = null) } })
+                        if (features.repeatPenalty) {
+                            Divider()
+                            OvSlider(I18n.s(R.string.settings_43a45e), eff.repeatPenalty, o.repeatPenalty == null, 1f..1.5f, f2(eff.repeatPenalty),
+                                onChange = { v -> set { it.copy(repeatPenalty = (v * 100).toInt() / 100f) } }, onReset = { set { it.copy(repeatPenalty = null) } })
+                        }
+                    }
                 }
                 com.iris.localai.ui.components.GroupGap()
-                SettingsGroup {
-                    OvSlider(I18n.s(R.string.settings_c9bf0b), eff.temperature, o.temperature == null, 0f..2f, f2(eff.temperature),
-                        onChange = { v -> set { it.copy(temperature = (v * 20).toInt() / 20f) } }, onReset = { set { it.copy(temperature = null) } })
-                    Divider()
-                    OvSlider("Top-P", eff.topP, o.topP == null, 0.05f..1f, f2(eff.topP),
-                        onChange = { v -> set { it.copy(topP = (v * 20).toInt() / 20f) } }, onReset = { set { it.copy(topP = null) } })
-                    Divider()
-                    OvSlider("Top-K", eff.topK.toFloat(), o.topK == null, 0f..100f, if (eff.topK == 0) I18n.s(R.string.ui_b15d91) else "${eff.topK}",
-                        onChange = { v -> set { it.copy(topK = v.toInt()) } }, onReset = { set { it.copy(topK = null) } })
-                    if (features.repeatPenalty) {
-                        Divider()
-                        OvSlider(I18n.s(R.string.settings_43a45e), eff.repeatPenalty, o.repeatPenalty == null, 1f..1.5f, f2(eff.repeatPenalty),
-                            onChange = { v -> set { it.copy(repeatPenalty = (v * 100).toInt() / 100f) } }, onReset = { set { it.copy(repeatPenalty = null) } })
-                    }
-                    // 3.7.3：Min-P、惩罚窗口、Presence / Frequency、随机种子去掉（RJ 12-18）。
-                }
 
                 // ---- Performance ----
                 SectionTitle(I18n.s(R.string.models_c3318e))
