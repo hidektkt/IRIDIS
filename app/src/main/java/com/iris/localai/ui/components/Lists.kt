@@ -130,6 +130,7 @@ fun SettingsRow(
     titleColor: Color = Iris.colors.text,
     subtitleColor: Color = Iris.colors.textTertiary,
     subtitleMaxLines: Int = Int.MAX_VALUE,
+    backgroundColor: Color? = null,
     enabled: Boolean = true,
     role: Role? = null,
     onClick: (() -> Unit)? = null,
@@ -143,6 +144,7 @@ fun SettingsRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = IrisDimens.rowMinHeight)
+            .then(if (backgroundColor != null) Modifier.background(backgroundColor, IrisRadius.mediumShape).clip(IrisRadius.mediumShape) else Modifier)
             .then(
                 if (onClick != null) Modifier.clickable(
                     enabled = enabled, role = role, onClick = onClick,
@@ -241,7 +243,15 @@ fun SegmentedRow(
 /** Single-choice row with an animated check mark. */
 @Composable
 fun CheckRow(title: String, selected: Boolean, subtitle: String? = null, onClick: () -> Unit) {
-    SettingsRow(title, subtitle = subtitle, role = Role.RadioButton, onClick = onClick) {
+    val c = Iris.colors
+    SettingsRow(
+        title,
+        subtitle = subtitle,
+        backgroundColor = if (selected) c.accentContainer else null,
+        titleColor = if (selected) c.onAccentContainer else c.text,
+        role = Role.RadioButton,
+        onClick = onClick,
+    ) {
         Box(Modifier.size(IrisDimens.iconLarge), contentAlignment = Alignment.Center) {
             AnimatedVisibility(
                 visible = selected,
