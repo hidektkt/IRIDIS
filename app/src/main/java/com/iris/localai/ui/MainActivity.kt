@@ -598,7 +598,7 @@ private fun Screen(r: Route, chat: ChatViewModel, settingsVm: SettingsViewModel,
             onBack = pop, onOpenBrowser = { push(Route.BROWSER) }, onOpenFiles = { push(Route.FILES) }, onOpenMcp = { push(Route.MCP) },
         )
         Route.MCP -> McpPage(onBack = pop)
-        Route.TOOLBOX -> com.iris.localai.ui.toolbox.ToolboxPage(chat, onBack = pop)
+        Route.TOOLBOX -> com.iris.localai.ui.toolbox.ToolboxPage(chat, onBack = pop, onToChat = home)
         Route.PROMPTS -> com.iris.localai.ui.prompts.PromptsPage(settingsVm, onBack = pop)
         Route.LAYOUT -> com.iris.localai.ui.settings.LayoutPage(settingsVm, onBack = pop)
         Route.FILES -> FilesPage(onBack = pop)

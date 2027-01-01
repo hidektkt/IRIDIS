@@ -2100,6 +2100,15 @@
     <string name="v30_ptt_hold">按住说话</string>
     <string name="v30_ptt_release">松开发送</string>
     <string name="v30_toolbox">工具箱</string>
+    <string name="v340_tb_test_title">测试卡</string>
+    <string name="v340_tb_test_sub">编辑后点测试填入新对话</string>
+    <string name="v340_tb_test_clear">清空</string>
+    <string name="v340_tb_test_restore">恢复默认</string>
+    <string name="v340_tb_test_go">测试</string>
+    <string name="v340_tb_test_note">这是测试卡片，内容不会被翻译。</string>
+    <string name="v340_tb_test_prev">上一页</string>
+    <string name="v340_tb_test_next">下一页</string>
+    <string name="v340_tb_test_page">%1$d / %2$d</string>
     <string name="v30_island_stop">停止</string>
     <string name="v30_island_open">打开</string>
     <string name="v30_prompts">提示词</string>

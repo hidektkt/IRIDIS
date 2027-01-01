@@ -21,13 +21,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +53,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -93,7 +99,7 @@ object ToolboxCatalog {
     /** 工具 id → 所在组（顺序 = 默认顺序）。 */
     val TOOLS: List<Pair<String, Group>> = listOf(
         "tts" to Group.VOICE, "stt" to Group.VOICE,
-        "float" to Group.UTIL, "find" to Group.UTIL,
+        "float" to Group.UTIL, "find" to Group.UTIL, "test" to Group.UTIL,
     )
     const val PREFS = "toolbox"
     const val KEY_RECENT = "recent"
@@ -108,7 +114,7 @@ object ToolboxCatalog {
 }
 
 @Composable
-fun ToolboxPage(chat: ChatViewModel, onBack: () -> Unit) {
+fun ToolboxPage(chat: ChatViewModel, onBack: () -> Unit, onToChat: () -> Unit = {}) {
     val ctx = LocalContext.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(open != null) { open = null }
@@ -118,12 +124,14 @@ fun ToolboxPage(chat: ChatViewModel, onBack: () -> Unit) {
         "stt" -> SubpageScaffold(I18n.s(R.string.v30_tb_stt), { open = null }) { ScrollBody { SttSection(chat) } }
         "find" -> SubpageScaffold(I18n.s(R.string.v30_tb_find), { open = null }) { ScrollBody { FindSection() } }
         "float" -> SubpageScaffold(I18n.s(R.string.v30_floating), { open = null }) { ScrollBody { FloatSection(chat, floating) } }
+        "test" -> SubpageScaffold(I18n.s(R.string.v340_tb_test_title), { open = null }, scrollUnder = false) { TestCardSection(chat, onToChat) }
         else -> {
             val tools = listOf(
                 Tool("float", IrisIcons.Layers, I18n.s(R.string.v30_floating), I18n.s(R.string.v30_tb_float_sub2)),
                 Tool("tts", IrisIcons.Speaker, I18n.s(R.string.v30_tb_tts), I18n.s(R.string.v30_tb_tts_sub)),
                 Tool("stt", IrisIcons.Mic, I18n.s(R.string.v30_tb_stt), I18n.s(R.string.v30_tb_stt_sub)),
                 Tool("find", IrisIcons.Search, I18n.s(R.string.v30_tb_find), I18n.s(R.string.v30_tb_find_sub)),
+                Tool("test", IrisIcons.Help, I18n.s(R.string.v340_tb_test_title), I18n.s(R.string.v340_tb_test_sub)),
             ).associateBy { it.id }
             val prefs = remember { ctx.getSharedPreferences(ToolboxCatalog.PREFS, android.content.Context.MODE_PRIVATE) }
             var recent by remember { mutableStateOf(ToolboxCatalog.parse(prefs.getString(ToolboxCatalog.KEY_RECENT, null))) }
@@ -417,5 +425,91 @@ private fun openFile(ctx: android.content.Context, f: File) {
         val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
         val type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), f.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+// --- 测试卡片：可编辑、可翻页、自动保存，点"测试"填入新对话输入框（内容不参与翻译） ---
+private const val TB_TEST_PREF = "toolbox_test_card"
+private const val TB_TEST_PAGES = 3
+
+private val TEST_TEMPLATES: List<String> = listOf(
+    """
+    请用纯文字画英语十六种时态的时间轴。每种时态先一行写时态名称，后一行画时间轴，再一行写英文例句，最后写中文解释。写完一种时态空一行写下一个。时间轴固定写成「过去---符号串---将来」，左右各三个半角短横，不得增减。以下 ●、⌖、• 为专用图形符号，其余时间轴符号必须使用半角。符号规定：● 表示现在，必须出现时间轴；⌖ 表示过去和将来参照锚点；• 表示明确动作点；? 用于表示持续事件未知的时间点开始和未知的时间点结束；--- 时间点连接 === 表示持续；> 表示完成并影响后面时间点，直接连接时间点；>>> 表示持续到时间点并可能继续，直接连接时间点，通常需要在时间点右边问号配合使用；不要使用「时间轴：」等标签。反复发生就左右两边多画几个。有多个轴就另起一行画多个轴，例如一般过去将来时，所以每个时态都需要深度思考。
+    """.trimIndent(),
+    "",
+    "",
+)
+
+@Composable
+private fun TestCardSection(chat: ChatViewModel, onToChat: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences(TB_TEST_PREF, android.content.Context.MODE_PRIVATE) }
+    val defaults = remember { TEST_TEMPLATES }
+    val loaded = remember {
+        List(TB_TEST_PAGES) { i -> prefs.getString("text_$i", null) ?: defaults.getOrNull(i).orEmpty() }
+    }
+    var texts by remember { mutableStateOf(loaded) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+
+    fun persist() {
+        prefs.edit().putString("text_$page", texts[page]).apply()
+    }
+    fun restore() {
+        val nv = defaults[page]
+        val nw = texts.toMutableList(); nw[page] = nv; texts = nw
+        prefs.edit().putString("text_$page", nv).apply()
+    }
+    fun toChat() {
+        persist()
+        // 不动 newChat 签名：生成中 newChat 会提前 return 且不开新对话，若继续 setDraft
+        // 会把草稿塞进旧上下文，故这里提前跳过（incognito 清理进行中的极端情况同理，见 newChat）。
+        if (chat.runningInBackground()) return
+        chat.newChat()
+        chat.setDraft(texts[page])
+        onToChat()
+    }
+
+    val c = Iris.colors
+    Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+        Spacer(Modifier.height(IrisDimens.space8))
+        SettingsGroup(Modifier.weight(1f)) {
+            Column(Modifier.padding(IrisDimens.space16)) {
+                OutlinedTextField(
+                    texts[page], { v ->
+                        val nw = texts.toMutableList(); nw[page] = v; texts = nw
+                        prefs.edit().putString("text_$page", v).apply()
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    colors = irisTextFieldColors(),
+                    textStyle = IrisType.body.copy(color = c.text),
+                )
+                Spacer(Modifier.height(IrisDimens.space12))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { page = (page + TB_TEST_PAGES - 1) % TB_TEST_PAGES }) {
+                        Icon(IrisIcons.ChevronLeft, contentDescription = I18n.s(R.string.v340_tb_test_prev))
+                    }
+                    Text(I18n.s(R.string.v340_tb_test_page, page + 1, TB_TEST_PAGES), style = IrisType.label, color = c.textSecondary,
+                        modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    IconButton(onClick = { page = (page + 1) % TB_TEST_PAGES }) {
+                        Icon(IrisIcons.ChevronRight, contentDescription = I18n.s(R.string.v340_tb_test_next))
+                    }
+                }
+                Spacer(Modifier.height(IrisDimens.space8))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    IrisButton(I18n.s(R.string.v340_tb_test_clear), {
+                        val nw = texts.toMutableList(); nw[page] = ""; texts = nw
+                        prefs.edit().putString("text_$page", "").apply()
+                    }, compact = true, style = IrisButtonStyle.Text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(IrisDimens.space8)) {
+                        IrisButton(I18n.s(R.string.v340_tb_test_restore), { restore() }, compact = true, style = IrisButtonStyle.Tonal)
+                        IrisButton(I18n.s(R.string.v340_tb_test_go), { toChat() }, compact = true, style = IrisButtonStyle.Tonal)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(IrisDimens.space8))
+        Text(I18n.s(R.string.v340_tb_test_note), style = IrisType.caption, color = c.textTertiary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = IrisDimens.space16))
     }
 }
